@@ -40,6 +40,18 @@ class VectorStore(Protocol):
         """Drop every chunk whose metadata `source` equals `source`."""
         ...
 
+    def delete_source_except(self, source: str, keep_ids: list[str]) -> None:
+        """Drop every chunk of `source` except the ids in `keep_ids`.
+
+        This is how a re-ingest sweeps up what the new copy replaced. Deleting
+        the whole source first and writing afterwards is the shape that lost it
+        (SB-F-65): the delete committed, the write raised, and a note that had
+        answered held nothing. Writing first and sweeping after cannot empty a
+        source, because the sweep only ever removes what the write did not
+        produce. An empty `keep_ids` is a full delete.
+        """
+        ...
+
     def query(self, embedding: list[float], k: int) -> list[dict[str, Any]]:
         """The stored chunks nearest `embedding`, at most `k` of them."""
         ...
@@ -83,6 +95,18 @@ class ChromaStore:
     def delete_source(self, source: str) -> None:
         """Drop every chunk previously ingested from `source` (matched on metadata)."""
         self._col.delete(where={"source": source})
+
+    def delete_source_except(self, source: str, keep_ids: list[str]) -> None:
+        """Drop this source's chunks other than `keep_ids`, which were just written."""
+        if not keep_ids:
+            self.delete_source(source)
+            return
+        keep = set(keep_ids)
+        # `include=[]` asks for ids and nothing else: the documents and vectors
+        # of a whole source are exactly what this call does not need.
+        stale = [point_id for point_id in self._col.get(where={"source": source}, include=[])["ids"] if point_id not in keep]
+        if stale:
+            self._col.delete(ids=stale)
 
     def query(self, embedding: list[float], k: int):
         res = self._col.query(
@@ -236,6 +260,35 @@ class QdrantStore:
                             match=self._models.MatchValue(value=source),
                         )
                     ]
+                )
+            ),
+        )
+
+    def delete_source_except(self, source: str, keep_ids: list[str]) -> None:
+        """Drop this source's points other than `keep_ids`, which were just written."""
+        if not self._exists():
+            return
+        if not keep_ids:
+            self.delete_source(source)
+            return
+        self._client.delete(
+            collection_name=self._collection,
+            points_selector=self._models.FilterSelector(
+                filter=self._models.Filter(
+                    must=[
+                        self._models.FieldCondition(
+                            key="source",
+                            match=self._models.MatchValue(value=source),
+                        )
+                    ],
+                    # By point id rather than by the `source_id` payload: the id
+                    # is derived from it, needs no payload index, and is what
+                    # upsert just wrote.
+                    must_not=[
+                        self._models.HasIdCondition(
+                            has_id=[self._point_id(keep) for keep in keep_ids]
+                        )
+                    ],
                 )
             ),
         )

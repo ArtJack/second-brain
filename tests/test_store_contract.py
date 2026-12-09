@@ -138,6 +138,47 @@ def test_delete_source_matches_metadata_source_not_path(make_store):
     assert store.count() == 0
 
 
+def test_delete_source_except_keeps_the_ids_it_is_given_and_drops_the_rest(make_store):
+    """How a re-ingest sweeps: the chunks just written stay, the replaced ones go."""
+    store = make_store("contract")
+    _fill(store)
+
+    store.delete_source_except("/a.md", ["/a.md#1"])
+
+    assert store.sources() == {"/a.md": 1, "/b.md": 1}
+    assert store.get_source_chunk("/a.md", 0) is None
+    assert _carries(store.get_source_chunk("/a.md", 1), POINTS[1])
+
+
+def test_delete_source_except_touches_no_other_source(make_store):
+    """Ids are content-addressed, so another source's id may be handed over here."""
+    store = make_store("contract")
+    _fill(store)
+
+    store.delete_source_except("/a.md", ["/b.md#0"])
+
+    assert store.sources() == {"/b.md": 1}
+    assert _carries(store.get_source_chunk("/b.md", 0), POINTS[2])
+
+
+def test_delete_source_except_nothing_is_a_full_delete(make_store):
+    store = make_store("contract")
+    _fill(store)
+
+    store.delete_source_except("/a.md", [])
+
+    assert store.sources() == {"/b.md": 1}
+
+
+def test_delete_source_except_on_a_source_the_store_does_not_hold_changes_nothing(make_store):
+    store = make_store("contract")
+    _fill(store)
+
+    store.delete_source_except("/not-there.md", ["/not-there.md#0"])
+
+    assert store.count() == 3
+
+
 def test_deleting_a_source_the_store_does_not_hold_changes_nothing(make_store):
     store = make_store("contract")
     _fill(store)
