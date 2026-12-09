@@ -80,6 +80,20 @@ class Config:
         self.persist_dir: Path = _env_path("SB_DATA", _ROOT / "data" / "chroma")
         self.memory_dir: Path = _env_path("SB_MEMORY_DIR", _ROOT / "data" / "memory")
         self.state_db: Path = _env_path("SB_STATE_DB", _ROOT / "data" / "artjeck.sqlite3")
+        # Where the capture commands write their notes. These were absolute paths
+        # into the author's own network share, so `sb web-check` on anyone else's
+        # machine wrote to a volume that does not exist. The default is inside the
+        # checkout; point them at a larger volume through the environment.
+        self.web_dir: Path = _env_path("SB_WEB_DIR", _ROOT / "data" / "web")
+        self.browser_dir: Path = _env_path("SB_BROWSER_DIR", _ROOT / "data" / "browser")
+        self.project_context_dir: Path = _env_path(
+            "SB_PROJECT_CONTEXT_DIR", _ROOT / "data" / "project-context"
+        )
+        # Extra filesystems `sb status` reports free space for, os.pathsep-separated.
+        extra = os.getenv("SB_EXTRA_STORAGE_PATHS", "")
+        self.extra_storage_paths: list[Path] = [
+            Path(part) for part in extra.split(os.pathsep) if part.strip()
+        ]
         self.collection: str = os.getenv("SB_COLLECTION", "second_brain")
         # Reference material — study texts, standards, other people's documentation —
         # kept apart from the owner's own notes. Mixed into one collection it wins on

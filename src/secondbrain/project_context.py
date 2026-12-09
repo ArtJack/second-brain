@@ -21,9 +21,10 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
+from .config import cfg
 from .overnight import DEFAULT_CONFIG, overnight_paths
 
-DEFAULT_OUTPUT_DIR = Path("/Volumes/DISK/AI/artjeck/inbox/project-context")
+DEFAULT_OUTPUT_DIR = cfg.project_context_dir
 PROJECT_MARKERS = ("pyproject.toml", "package.json", ".git")
 README_NAMES = ("README.md", "readme.md", "README.txt")
 DOC_NAMES = ("README.md", "IFTA_RUNBOOK.md", "knowledge_base.md")

@@ -1,78 +1,86 @@
 {
   "public": {
-    "label": "ArtJeck",
+    "label": "Project docs",
     "prompts": [
-      "What does a custom AI agent cost?",
-      "How does a project with ArtJeck actually run?",
-      "Do you repair computers, and where?"
+      "How does retrieval actually work?",
+      "What stops it from making an answer up?",
+      "Can an agent query this brain directly?"
     ],
     "answers": {
-      "What does a custom AI agent cost?": {
-        "answer": "AI automation projects start at $8,000 as a fixed quote; in my quotes, most first projects for a small business land between $8,000 and about $20,000 and take two to six weeks [1]. Data and integration work starts at $1,500, independent testing at $3,000, and advisory time is $150/hr [1]. Every price is a starting point — the final number is a fixed quote agreed after a short scoping conversation, before any work begins [2].",
+      "How does retrieval actually work?": {
+        "answer": "Two searches run over the same chunks and their rankings are merged. Vector search handles semantic matches, and a local BM25 keyword index rescues the exact section and list lookups embeddings miss [1]. The two ranked lists are fused by reciprocal rank rather than by score, because a cosine distance and a BM25-derived one share no common scale [2]. Keyword hits expand to adjacent chunks, the result is capped at `k`, and `SB_HYBRID=0` turns the keyword leg off so the two can be compared [1][3].",
         "latencyMs": 640,
         "model": "recorded answer",
         "sources": [
           {
             "n": 1,
-            "source": "docs/concierge-corpus.md",
+            "source": "docs/design.md",
             "type": "Markdown",
             "distance": 0.14,
             "retrieval": "semantic",
-            "text": "### 1. AI Automation Engineering — starting at **$8,000 / project**\nAI agents, RAG systems, workflow automation, model evaluations, and business-process automation — shipped production-ready with evals and edge-case testing.\n- AI automation project — fixed quote from **$8,000**; most first projects **$8,000–$20,000**, two to six weeks\n- Data & integrations — fixed scope from **$1,500**\n- Independent testing / QA — fixed scope from **$3,000**\n- Advisory / consulting — **$150/hr**"
+            "text": "3. **Hybrid retrieval is toggleable.** Vector search handles semantic matches; local BM25 keyword\n   fusion rescues exact section/list lookups, expands to adjacent chunks, and can be disabled with\n   `SB_HYBRID=0` for A/B evaluation."
           },
           {
             "n": 2,
-            "source": "docs/concierge-corpus.md",
+            "source": "README.md",
             "type": "Markdown",
-            "distance": 0.21,
-            "retrieval": "keyword",
-            "text": "All project prices are **starting points**; final quotes follow a short scoping conversation. The six anchors below match the website's service cards."
-          }
-        ]
-      },
-      "How does a project with ArtJeck actually run?": {
-        "answer": "You work with one independent engineer end to end — the person who scopes the work is the person who builds and tests it [1]. A project starts with a short scoping conversation that ends in a fixed quote; the build itself carries a software-quality background into AI work, so evaluations and edge-case testing are part of the engineering rather than an afterthought [1]. The code you pay for is yours outright — no platform lock-in, no monthly fees holding the work hostage [2].",
-        "latencyMs": 598,
-        "model": "recorded answer",
-        "sources": [
-          {
-            "n": 1,
-            "source": "docs/concierge-corpus.md",
-            "type": "Markdown",
-            "distance": 0.16,
+            "distance": 0.19,
             "retrieval": "semantic",
-            "text": "ArtJeck Technology is the studio practice of one independent AI engineer in Sacramento, California. The differentiator is a software-quality (SDLC/STLC) background applied to AI: testing and evals are part of the build, not an afterthought. No account managers, no juniors, no handoffs."
+            "text": "- **Hybrid retrieval rescues exact lookups.** Vector search finds semantic matches; a\n  persisted SQLite FTS5 index rescues the exact section and list lookups embeddings miss.\n  The two ranked lists are fused by reciprocal rank rather than by score, because a cosine\n  distance and a BM25-derived one share no scale and pretending otherwise is how a fusion\n  quietly becomes a coin flip. Keyword hits expand to adjacent chunks, the result is capped\n  at `k`, and every answer still has to be cited. `SB_HYBRID` toggles it for A/B checks."
           },
           {
-            "n": 2,
-            "source": "docs/concierge-corpus.md",
-            "type": "Markdown",
-            "distance": 0.24,
-            "retrieval": "keyword",
-            "text": "Clients own the code outright. Fixed quotes are agreed before work starts; pricing is published on the site."
-          }
-        ]
-      },
-      "Do you repair computers, and where?": {
-        "answer": "Yes — local computer repair for homes and small businesses, in the Sacramento, CA area only [1]. That covers diagnostics, virus and malware removal, SSD and memory upgrades, setup and data transfer, backups, and Wi-Fi or printer trouble — on-site across Sacramento and nearby cities, or remote when a screen share is faster. Repair work is quoted per job: you get a fixed price for the fix before the repair starts, and no repair prices are published [1]. If you're outside the Sacramento region, repair isn't offered — but the software and AI services are remote-friendly [2].",
-        "latencyMs": 571,
-        "model": "recorded answer",
-        "sources": [
-          {
-            "n": 1,
-            "source": "docs/concierge-corpus.md",
-            "type": "Markdown",
-            "distance": 0.13,
-            "retrieval": "semantic",
-            "text": "### 4. Local Computer Repair — **Sacramento, CA area only**\nDiagnostics, virus removal, SSD/RAM upgrades, setup and data transfer, backups, Wi-Fi and printers — on-site or remote. Every job is quoted individually with a fixed price agreed before the repair starts; no repair prices are published."
-          },
-          {
-            "n": 2,
-            "source": "docs/concierge-corpus.md",
+            "n": 3,
+            "source": "docs/design.md",
             "type": "Markdown",
             "distance": 0.27,
             "retrieval": "keyword",
-            "text": "Location: Sacramento, CA — serving Sacramento, San Francisco, and the SF Bay Area; remote-friendly for software and AI work."
+            "text": "- **Retrieval** — hybrid retrieval (vector search + local BM25) returns fused,\n  de-duplicated evidence with source metadata."
+          }
+        ]
+      },
+      "What stops it from making an answer up?": {
+        "answer": "The answer layer has to attach sources, and thin evidence is a refusal rather than a guess [1]. The system prompt constrains the model to the retrieved context and requires a `[n]` marker for each claim, and the CLI prints the source files and distances next to the answer so a reader can check it [2]. The project's own phrase for the rule is that no source means no claim [2].",
+        "latencyMs": 580,
+        "model": "recorded answer",
+        "sources": [
+          {
+            "n": 1,
+            "source": "docs/design.md",
+            "type": "Markdown",
+            "distance": 0.11,
+            "retrieval": "semantic",
+            "text": "2. **Citations are mandatory.** The answer layer must attach sources; thin evidence → refuse, not guess."
+          },
+          {
+            "n": 2,
+            "source": "README.md",
+            "type": "Markdown",
+            "distance": 0.16,
+            "retrieval": "semantic",
+            "text": "- **Citations are mandatory.** The system prompt forces the model to answer *only* from\n  retrieved context and cite `[n]`; the CLI prints the source files + distances. No source,\n  no claim — that's the trust signal that separates a real RAG product from a demo."
+          }
+        ]
+      },
+      "Can an agent query this brain directly?": {
+        "answer": "Yes — the capabilities are exposed as MCP tools, so any MCP client gains recall and memory: `ask`, `recall`, `ingest`, `learn`, `list_tasks`, `add_task`, `complete_task` and `status` [1]. The server speaks both stdio, for a client that launches it as a subprocess, and token-protected HTTP for a client on another machine [2].",
+        "latencyMs": 520,
+        "model": "recorded answer",
+        "sources": [
+          {
+            "n": 1,
+            "source": "docs/design.md",
+            "type": "Markdown",
+            "distance": 0.13,
+            "retrieval": "semantic",
+            "text": "5. **MCP-native.** Capabilities are exposed as MCP tools (`ask`, `recall`, `ingest`, `learn`,\n   `list_tasks`, `add_task`, `complete_task`, `status`) so any agent gains memory + recall."
+          },
+          {
+            "n": 2,
+            "source": "docs/design.md",
+            "type": "Markdown",
+            "distance": 0.22,
+            "retrieval": "keyword",
+            "text": "- **MCP server** — stdio + HTTP, token-protected over Tailscale, runs 24/7 under launchd."
           }
         ]
       }

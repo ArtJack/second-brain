@@ -2,12 +2,7 @@
   "mcpServers": {
     "second-brain": {
       "command": "uv",
-      "args": [
-        "run",
-        "--directory",
-        "/Users/artjack/Projects/second-brain",
-        "sb-mcp"
-      ]
+      "args": ["run", "sb-mcp"]
     }
   }
 }

@@ -8,7 +8,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from urllib.parse import urlparse
 
-DEFAULT_BROWSER_DIR = Path("/Volumes/DISK/AI/artjeck/inbox/browser")
+from .config import cfg
+
+DEFAULT_BROWSER_DIR = cfg.browser_dir
 
 
 @dataclass(frozen=True)
