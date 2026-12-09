@@ -72,7 +72,7 @@
             "type": "Markdown",
             "distance": 0.13,
             "retrieval": "semantic",
-            "text": "5. **MCP-native.** Capabilities are exposed as MCP tools (`ask`, `recall`, `ingest`, `learn`,\n   `list_tasks`, `add_task`, `complete_task`, `status`) so any agent gains memory + recall."
+            "text": "5. **MCP-native.** Capabilities are exposed as MCP tools (`ask`, `recall`, `ingest`, `learn`,\n   `forget`, `list_tasks`, `add_task`, `complete_task`, `status`) so any agent gains memory + recall."
           },
           {
             "n": 2,

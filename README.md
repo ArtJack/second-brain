@@ -125,7 +125,7 @@ SB_MCP_TOKEN=$(openssl rand -hex 24) uv run sb-mcp   # Streamable HTTP, token-pr
 ```
 
 Tools: `ask` (cited answer), `recall` (raw chunks, no model call), `ingest`, `learn`,
-`list_tasks`, `add_task`, `complete_task`, `status`. Claude Code auto-loads the stdio
+`forget`, `list_tasks`, `add_task`, `complete_task`, `status`. Claude Code auto-loads the stdio
 server from the repo's `.mcp.json` — just run `claude` here (works over SSH too).
 Inspect interactively with `npx @modelcontextprotocol/inspector`.
 
