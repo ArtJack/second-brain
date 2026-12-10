@@ -65,7 +65,9 @@ def _default_storage_paths() -> list[Path]:
         cfg.memory_dir,
         cfg.state_db.parent,
         cfg.persist_dir,
-        Path("/Volumes/DISK"),
+        # A separate volume holding memories or exports, named by the environment:
+        # this used to be one hardcoded mount point from the author's own machine.
+        *cfg.extra_storage_paths,
     ]
     paths: list[Path] = []
     seen: set[str] = set()

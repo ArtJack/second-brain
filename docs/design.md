@@ -24,7 +24,7 @@ models (`chat`/`embed`) by default, optional paid escalation behind a budget cap
 4. **Gateway indirection.** The app calls one endpoint, never a specific model/host — free-local by
    default, escalation is one flag, hosts can fail over.
 5. **MCP-native.** Capabilities are exposed as MCP tools (`ask`, `recall`, `ingest`, `learn`,
-   `list_tasks`, `add_task`, `complete_task`, `status`) so any agent gains memory + recall.
+   `forget`, `list_tasks`, `add_task`, `complete_task`, `status`) so any agent gains memory + recall.
 6. **Eval as a first-class layer.** A graded question set measures answer quality over time.
 
 ## 3. Components

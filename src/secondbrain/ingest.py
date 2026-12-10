@@ -309,26 +309,57 @@ def ingest_text(
     store = Store(collection=collection)
     index_name = getattr(store, "collection_name", None) or collection or cfg.collection
     chunks = chunk_document(text, cfg.chunk_size, cfg.chunk_overlap, name=Path(source).name or source)
-    store.delete_source(source)
-    _index.delete_source(index_name, source)
     if not chunks:
+        # Nothing to write, so there is no replacement to wait for: clearing the
+        # source *is* the operation. Re-posting an empty document must still
+        # empty it.
+        store.delete_source(source)
+        _index.delete_source(index_name, source)
         return 0
-    _write_chunks(store, index_name, chunks, path=source, doc_type=doc_type, mtime=0.0)
+    _write_chunks(
+        store, index_name, chunks, path=source, doc_type=doc_type, mtime=0.0, replacing=True
+    )
     return len(chunks)
 
 
-def _write_chunks(store, index_name: str, chunks, *, path: str, doc_type: str, mtime: float) -> None:
-    """The one place a chunk becomes a point, so both stores always agree."""
+def _write_chunks(
+    store,
+    index_name: str,
+    chunks,
+    *,
+    path: str,
+    doc_type: str,
+    mtime: float,
+    replacing: bool = False,
+) -> None:
+    """The one place a chunk becomes a point, so both stores always agree.
+
+    The order here is the contract, not an implementation detail: nothing is
+    deleted before its replacement has been written. Embedding is a call over
+    the network and much the likeliest step to fail, and a re-ingest that fell
+    over there used to leave the source holding no points and no keyword rows,
+    because the delete had already been committed and nothing rolled it back
+    (SB-F-65 — Verdict measured 2 points and 2 rows going to 0 and 0). So:
+    embed, write both stores, and only then sweep up what the new copy
+    replaced. `replacing` says whether there is anything to sweep.
+    """
+    ids = [chunk_id(chunk.body, path) for chunk in chunks]
+    # Embedded with the header, stored without it. If this raises, the source
+    # still holds everything the last successful ingest gave it.
+    embeddings = embed([chunk.embedded for chunk in chunks])
     store.upsert(
-        ids=[chunk_id(chunk.body, path) for chunk in chunks],
-        # Embedded with the header, stored without it.
-        embeddings=embed([chunk.embedded for chunk in chunks]),
+        ids=ids,
+        embeddings=embeddings,
         documents=[chunk.body for chunk in chunks],
         metadatas=[
             _payload(chunk, i, path=path, doc_type=doc_type, mtime=mtime)
             for i, chunk in enumerate(chunks)
         ],
     )
+    # One call with every chunk of the source, so its DELETE and its INSERT
+    # share a transaction: the keyword rows of a source are all old or all new,
+    # never none. Clearing them separately beforehand is what made them
+    # vanishable.
     _index.upsert_chunks(
         index_name,
         [
@@ -342,6 +373,12 @@ def _write_chunks(store, index_name: str, chunks, *, path: str, doc_type: str, m
             for i, chunk in enumerate(chunks)
         ],
     )
+    if replacing:
+        # What the new copy did not reproduce. Without this, editing a file so it
+        # produces *fewer* chunks leaves the old higher-index chunks behind as
+        # orphans — the bug the delete-first order was there to prevent, kept
+        # without the loss it caused.
+        store.delete_source_except(path, ids)
 
 
 def read_pages(path: Path) -> tuple[str, list[int]]:
@@ -472,13 +509,13 @@ def ingest_paths(path: str | Path, reset: bool = False, collection: str | None =
             text, cfg.chunk_size, cfg.chunk_overlap, name=f.name, page_starts=page_starts
         )
         src = str(f)
-        # Replace any earlier ingest of this file. Without this, editing a file so it
-        # produces *fewer* chunks would leave the old higher-index chunks behind as
-        # orphans. (Skipped on reset=True, which already wiped the whole collection.)
-        if not reset:
-            store.delete_source(src)
-            _index.delete_source(index_name, src)
         if not chunks:
+            # A file emptied since the last ingest still has to lose its chunks,
+            # and with nothing to write there is no replacement to wait for.
+            # (Skipped on reset=True, which already wiped the whole collection.)
+            if not reset:
+                store.delete_source(src)
+                _index.delete_source(index_name, src)
             _note_skip(f, "no-content")
             continue
         _write_chunks(
@@ -488,5 +525,8 @@ def ingest_paths(path: str | Path, reset: bool = False, collection: str | None =
             path=src,
             doc_type=f.suffix.lstrip(".").lower() or "text",
             mtime=f.stat().st_mtime,
+            # Replace any earlier ingest of this file. Nothing to replace after
+            # reset=True, which already wiped the whole collection.
+            replacing=not reset,
         )
         yield f, len(chunks)

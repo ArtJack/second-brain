@@ -18,8 +18,9 @@ class FakeStore:
 
     - `points` seeds what it holds, as `{"id", "document", "metadata"}` rows.
       `upsert` replaces by id, `delete_source` drops every chunk whose metadata
-      `source` matches, and `reset` empties it. `documents`, `sources`,
-      `get_source_chunk` and `count` read what it holds.
+      `source` matches, `delete_source_except` drops all but the ids it is given,
+      and `reset` empties it. `documents`, `sources`, `get_source_chunk` and
+      `count` read what it holds.
     - `query` returns `hits` exactly as given: which stored chunks are nearest is
       the test's to say, so give them nearest first and no more than `k`.
     - `count`, when given, is what `count()` answers whatever it holds, for tests
@@ -63,6 +64,21 @@ class FakeStore:
     def delete_source(self, source: str) -> None:
         self._record("delete_source", source)
         for point_id in [pid for pid, point in self._points.items() if point["metadata"].get("source") == source]:
+            del self._points[point_id]
+
+    def delete_source_except(self, source: str, keep_ids: list[str]) -> None:
+        self._record("delete_source_except", source, list(keep_ids))
+        if not keep_ids:
+            self._points = {
+                pid: point for pid, point in self._points.items() if point["metadata"].get("source") != source
+            }
+            return
+        keep = set(keep_ids)
+        for point_id in [
+            pid
+            for pid, point in self._points.items()
+            if point["metadata"].get("source") == source and pid not in keep
+        ]:
             del self._points[point_id]
 
     def query(self, embedding: list[float], k: int) -> list[dict[str, Any]]:

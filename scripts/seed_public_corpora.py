@@ -28,13 +28,6 @@ CORPORA: dict[str, list[str]] = {
         # getting a cited tour of it. The corpus a demo serves must never
         # document the demo.
     ],
-    # The corpus the public artjeck.com demo actually serves
-    # (SB_WEB_PUBLIC_COLLECTION=second_brain_concierge): sales-oriented,
-    # pricing anchors included. Keep those anchors in lockstep with
-    # artjeck-technology/src/lib/site-data.ts — the doc's own header says so.
-    "second_brain_concierge": [
-        "docs/concierge-corpus.md",
-    ],
     "second_brain_neutral": [
         "evals/corpus/admin-preferences.md",
         "evals/corpus/ai-lab-routing.md",

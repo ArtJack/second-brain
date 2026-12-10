@@ -27,7 +27,6 @@ DEFAULT_CONFIG = {
         "~/Desktop",
         "~/Downloads",
         "~/Projects",
-        "/Volumes/DISK/AI/artjeck/inbox",
     ],
     "exclude_dirs": [
         ".git",

@@ -65,11 +65,13 @@ def test_ingest_paths_routes_to_named_collection(tmp_path, monkeypatch):
     out = list(ingest.ingest_paths(note, collection="second_brain_public"))
     store = make_store.stores["second_brain_public"]
     _, ids, *_ = [call for call in store.calls if call[0] == "upsert"][-1]
-    captured = {"collection": make_store.collections[-1], "deleted": store.deleted[-1], "upserted": len(ids)}
+    # The sweep that replaces an earlier ingest of this file, which since
+    # SB-F-65 runs after the write and keeps the ids the write just produced.
+    _, swept, kept = [call for call in store.calls if call[0] == "delete_source_except"][-1]
+    captured = {"collection": make_store.collections[-1], "swept": swept, "upserted": len(ids)}
 
-    assert captured["collection"] == "second_brain_public"
-    assert captured["deleted"] == str(note)
-    assert captured["upserted"] == 1
+    assert captured == {"collection": "second_brain_public", "swept": str(note), "upserted": 1}
+    assert kept == list(ids)
     assert out == [(note, 1)]
 
 

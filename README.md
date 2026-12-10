@@ -1,27 +1,62 @@
 # second-brain
 
-A personal RAG assistant: point it at your notes, docs, and code, then ask questions and
-get **answers cited to your own sources**. Runs on the home AI lab — free local models by
-default, one env-flip to Claude quality.
+[![ci](https://github.com/ArtJack/second-brain/actions/workflows/ci.yml/badge.svg)](https://github.com/ArtJack/second-brain/actions/workflows/ci.yml)
+[![python](https://img.shields.io/badge/python-3.11%2B-blue)](pyproject.toml)
+[![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
+A local-first personal RAG assistant. Point it at your notes, docs and code, ask a
+question, and get an answer **cited to your own sources** — with a structured verdict on
+whether the answer was actually grounded in them. Free local models by default; one
+environment change routes it through a gateway to a hosted model instead.
+
+It is a CLI, an HTTP API and an **MCP server**, so Claude Code, Claude Desktop or any
+other MCP client can query and teach the same brain.
+
+## Requirements
+
+- **Python 3.11+** and [uv](https://docs.astral.sh/uv/getting-started/installation/)
+- **An OpenAI-compatible endpoint for embeddings and chat.** The default is a local
+  [Ollama](https://ollama.com) on `127.0.0.1:11434` — no key, no cost:
+
+  ```bash
+  ollama pull nomic-embed-text    # embeddings (EMBED_MODEL)
+  ollama pull llama3.1:8b         # answers    (CHAT_MODEL)
+  ```
+
+  Anything that speaks the OpenAI API works instead — set `OPENAI_BASE_URL`,
+  `OPENAI_API_KEY`, `EMBED_MODEL` and `CHAT_MODEL` in `.env`.
+
+## Quickstart
 
 ```bash
+git clone https://github.com/ArtJack/second-brain && cd second-brain
 uv sync
 cp .env.example .env
-artjeck                    # start talking to Artjeck directly
-sb ingest ~/Notes            # or any file/folder (md, txt, pdf, code…)
+sb ingest ~/Notes                       # any file or folder: md, txt, pdf, code…
 sb ask "what did I decide about the gateway routing?"
+```
+
+The answer prints with the sources it used and how far each one was from the question. If
+nothing relevant was retrieved, it says so instead of guessing.
+
+Examples below use the short `sb` and `artjeck` commands. They are installed into the
+project's virtualenv, so either activate it (`source .venv/bin/activate`) or prefix each
+command with `uv run`.
+
+```bash
+artjeck                      # conversational mode: ask, /learn, /ingest, /task
 sb learn "The example-app staging server is staging.example.com."
-sb agent                    # ask questions, teach it with /learn <fact>
-sb chat                      # interactive
-sb overnight                 # safe nightly scan: ingest changed files + write a morning report
+sb recall "staging server"   # raw retrieved chunks, no model call
+sb status                    # what is indexed, where it lives, free space
+sb chat                      # interactive question loop over the brain
+sb overnight                 # safe nightly scan: ingest changed files + write a report
 sb morning                   # daily briefing from overnight runs, tasks, and cited RAG
-sb status
 sb gc --dry-run              # show chunks whose source file is gone; drop the flag to remove them
 sb keyword-reindex --corpus all   # one-off backfill for collections ingested before the keyword index
 sb eval                      # retrieval benchmark (add --answers for chat-model checks)
-SB_COLLECTION=second_brain_regression sb eval evals/regression.json --ingest-corpus
 sb eval --answers --trace-output data/eval-traces.json
 sb eval-intake               # build a private 100-question benchmark in the terminal
+SB_COLLECTION=second_brain_regression sb eval evals/regression.json --ingest-corpus
 ```
 
 ## Why it's built this way (the interesting decisions)
@@ -47,8 +82,8 @@ sb eval-intake               # build a private 100-question benchmark in the ter
 - **Tasks are structured.** `SB_STATE_DB` is a SQLite database for durable tasks and
   assistant state. It is separate from semantic memory.
 - **Lean, not framework-soup.** Small codebase, the OpenAI SDK + Chroma/Qdrant, no LangChain. You can
-  read every step of the pipeline (chunk → embed → store → retrieve → ground → cite), which
-  is the point — it shows you understand RAG, not just how to import it.
+  read every step of the pipeline (chunk → embed → store → retrieve → ground → cite),
+  which is the point: when an answer is wrong you can find out where.
 - **Local-first, lab-ready vector store.** Chroma on disk is the default zero-infra path.
   Set `SB_STORE=qdrant` to use the AI Lab's hosted Qdrant service without changing CLI code.
 
@@ -66,7 +101,7 @@ question ──▶ LangGraph ──ask──▶ Store.query ──top-k──▶
               └─task───▶ SQLite (`SB_STATE_DB`)
 ```
 
-## Roadmap (each item maps to a JD checkbox)
+## Roadmap
 
 - [x] Swap Chroma → lab **Qdrant** (hosted vector DB)
 - [x] Explicit learned memory (`sb learn`, `/learn` in agent mode)
@@ -90,7 +125,7 @@ SB_MCP_TOKEN=$(openssl rand -hex 24) uv run sb-mcp   # Streamable HTTP, token-pr
 ```
 
 Tools: `ask` (cited answer), `recall` (raw chunks, no model call), `ingest`, `learn`,
-`list_tasks`, `add_task`, `complete_task`, `status`. Claude Code auto-loads the stdio
+`forget`, `list_tasks`, `add_task`, `complete_task`, `status`. Claude Code auto-loads the stdio
 server from the repo's `.mcp.json` — just run `claude` here (works over SSH too).
 Inspect interactively with `npx @modelcontextprotocol/inspector`.
 
@@ -99,6 +134,20 @@ Inspect interactively with `npx @modelcontextprotocol/inspector`.
 `.env` (see `.env.example` / `.env.gateway.example`): `OPENAI_BASE_URL`, `OPENAI_API_KEY`,
 `EMBED_MODEL`, `CHAT_MODEL`, `SB_STORE`, `SB_COLLECTION`, `SB_MEMORY_DIR`, `SB_STATE_DB`,
 and retrieval knobs `SB_CHUNK_SIZE` / `SB_CHUNK_OVERLAP` / `SB_TOP_K` / `SB_HYBRID`.
+
+Everything written to disk defaults to a folder inside the checkout, so a clone works with
+no configuration at all. A relative value is resolved against the checkout, not against
+your current directory, so a command run from anywhere opens the same store:
+
+| Variable | Default | Holds |
+|---|---|---|
+| `SB_DATA` | `./data/chroma` | the Chroma vector store |
+| `SB_MEMORY_DIR` | `./data/memory` | learned memories, as Markdown |
+| `SB_STATE_DB` | `./data/artjeck.sqlite3` | tasks and assistant state |
+| `SB_WEB_DIR` | `./data/web` | notes saved by `sb web-check` |
+| `SB_BROWSER_DIR` | `./data/browser` | notes and screenshots from `sb browser-check` |
+| `SB_PROJECT_CONTEXT_DIR` | `./data/project-context` | generated project notes |
+| `SB_EXTRA_STORAGE_PATHS` | — | extra filesystems `sb status` reports free space for |
 
 ### Chroma default
 
@@ -179,8 +228,8 @@ buy anything.
 First run it manually:
 
 ```bash
-uv run sb overnight --dry-run
-uv run sb overnight
+sb overnight --dry-run
+sb overnight
 ```
 
 The first run creates `data/overnight/config.json`. Edit `targets` there to point at your
@@ -200,20 +249,20 @@ A target may instead be an object naming the collection it belongs to:
 ```json
 "targets": [
   "~/Projects/second-brain",
-  { "path": "/Volumes/DISK/AI/artjeck/reference", "collection": "second_brain_reference" }
+  { "path": "~/Reference", "collection": "second_brain_reference" }
 ]
 ```
 
 Both forms can appear in the same list, so an existing config needs no changes. The report
 names the collection for a file only when it is not the default.
 
-This exists because the reference corpus — syllabi, standards, study material you keep but did
-not write — was split out of the personal collection so a question about your own work could
-not be answered out of someone else's textbook. The scan did not know about the split and
-ingested everything into the default collection, so the migration had to be protected by
-excluding `istqb` outright. That bought safety at the cost of the reference corpus having no
-automatic refresh at all. Naming the collection on the target is the version of that which
-keeps working.
+This exists because reference material — syllabi, standards, documentation you keep but
+did not write — belongs in its own collection, so a question about your own work cannot be
+answered out of someone else's textbook. Without a collection on the target, the nightly
+scan ingested everything back into the default collection and undid the split; the only
+protection was to exclude the reference folder from the scan entirely, which left it with
+no automatic refresh at all. Naming the collection on the target is the version that keeps
+working.
 
 To schedule it daily (macOS, launchd):
 
@@ -232,7 +281,7 @@ giving Artjeck any action permissions beyond ingesting and reporting.
 After the overnight worker runs, generate a daily briefing:
 
 ```bash
-uv run sb morning
+sb morning
 ```
 
 It writes a Markdown briefing under `data/morning/` with the latest overnight run, open
@@ -240,13 +289,13 @@ tasks, possible follow-ups found in recent reports, and a project inventory from
 scan targets. To also ask the indexed brain with model calls:
 
 ```bash
-uv run sb morning --rag
+sb morning --rag
 ```
 
 Refresh source-backed project notes any time:
 
 ```bash
-uv run sb project-context --ingest
+sb project-context --ingest
 ```
 
 Sync explicit follow-ups into the durable task store. Only lines the owner
@@ -255,29 +304,29 @@ checklist box stays in the report. The overnight report is a machine reading of
 files the scan walked read-only, so it is imported only when asked for:
 
 ```bash
-uv run sb task-sync
-uv run sb task-sync --dry-run
-uv run sb task-sync --include-overnight
+sb task-sync
+sb task-sync --dry-run
+sb task-sync --include-overnight
 ```
 
 Run read-only health checks for lab services and projects:
 
 ```bash
-uv run sb health
+sb health
 ```
 
 Fetch a website into the brain as a cited source:
 
 ```bash
-uv run sb web-check https://example.com
-uv run sb web-check https://example.com --no-ingest
+sb web-check https://example.com
+sb web-check https://example.com --no-ingest
 ```
 
 For JavaScript-rendered pages, use a real browser capture:
 
 ```bash
-uv run sb browser-check https://example.com
-uv run sb browser-check https://example.com --no-screenshot --no-ingest
+sb browser-check https://example.com
+sb browser-check https://example.com --no-screenshot --no-ingest
 ```
 
 `sb agent` starts the same conversation loop. The `artjeck` command is just the named

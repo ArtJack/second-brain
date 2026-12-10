@@ -85,6 +85,14 @@ PINNED_ENV: dict[str, str] = {
     "SB_DATA": str(SANDBOX / "chroma"),
     "SB_MEMORY_DIR": str(SANDBOX / "memory"),
     "SB_STATE_DB": str(SANDBOX / "state.sqlite3"),
+    # The capture commands' output directories. Unpinned, a test that calls
+    # save_web_note() or write_project_context_notes() without naming one writes
+    # into the checkout's own `data/`.
+    "SB_WEB_DIR": str(SANDBOX / "web"),
+    "SB_BROWSER_DIR": str(SANDBOX / "browser"),
+    "SB_PROJECT_CONTEXT_DIR": str(SANDBOX / "project-context"),
+    # Extra filesystems `sb status` reports on: none, whatever the shell exports.
+    "SB_EXTRA_STORAGE_PATHS": "",
     "SB_COLLECTION": "second_brain_tests",
     "SB_REFERENCE_COLLECTION": "second_brain_reference_tests",
     # What the MCP `ingest` tool may read. Unset, it is this repository and the
